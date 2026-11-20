@@ -1,4 +1,5 @@
 import { sessionDeepLink } from "../session-links";
+import { shortenText } from "../text-cut";
 import type { AgentMessage, ToolResultMessage } from "../types";
 import type {
   AnswerResult, Dialog, NewSessionResult, NewWorktreeResult, ReadResult, SendResult, SessionHeading, SessionStatus, StopResult, WaitResult,
@@ -9,19 +10,15 @@ import { isBusy } from "./rest";
 import type { SentMessage } from "./session-ledger";
 import { contentText, encodeCursor, type Author, type Cursor } from "./transcript";
 
-function clip(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+export function oneLine(text: string, max: number): string {
+  return shortenText(text.replace(/\s+/g, " ").trim(), max);
 }
 
-function oneLine(text: string, max: number): string {
-  return clip(text.replace(/\s+/g, " ").trim(), max);
-}
-
-function plural(count: number, noun: string, nouns = `${noun}s`): string {
+export function plural(count: number, noun: string, nouns = `${noun}s`): string {
   return `${count} ${count === 1 ? noun : nouns}`;
 }
 
-function callExample(tool: string, args: Readonly<Record<string, unknown>>): string {
+export function callExample(tool: string, args: Readonly<Record<string, unknown>>): string {
   return `${tool} ${JSON.stringify(args)}`;
 }
 
@@ -57,8 +54,8 @@ function summarize(text: string, max: number): string {
   const trimmed = text.trim();
   if (!trimmed) return "(no output)";
   const lines = trimmed.split("\n");
-  if (max > FIRST_LINE_BUDGET) return clip(trimmed, max).split("\n").join("\n      ");
-  const first = clip(lines[0].trim(), max);
+  if (max > FIRST_LINE_BUDGET) return shortenText(trimmed, max).split("\n").join("\n      ");
+  const first = shortenText(lines[0].trim(), max);
   return lines.length > 1 ? `${first} (+${lines.length - 1} lines)` : first;
 }
 
@@ -88,7 +85,7 @@ export function renderMessages(
     const author = authors[index];
     switch (message.role) {
       case "user":
-        blocks.push(`[${author}] ${clip(contentText(message.content).trim(), budget.userText)}`);
+        blocks.push(`[${author}] ${shortenText(contentText(message.content).trim(), budget.userText)}`);
         return;
       case "assistant": {
         const text = message.content.filter((block) => block.type === "text").map((block) => block.text).join("\n\n").trim();
@@ -97,10 +94,10 @@ export function renderMessages(
           : "";
         const calls = message.content.filter((block) => block.type === "toolCall");
         const lines: string[] = [];
-        if (text) lines.push(`[pi] ${clip(text, index === lastReply ? budget.lastAssistantText : budget.assistantText)}${flag}`);
+        if (text) lines.push(`[pi] ${shortenText(text, index === lastReply ? budget.lastAssistantText : budget.assistantText)}${flag}`);
         else lines.push(`[pi]${flag || (calls.length === 0 ? " (no text)" : "")}`);
         for (const call of calls) {
-          lines.push(`  - ${call.toolName} ${clip(JSON.stringify(call.input ?? {}), budget.toolArgs)} -> ${resultLine(results.get(call.toolCallId), budget, options.endsAtNewest)}`);
+          lines.push(`  - ${call.toolName} ${shortenText(JSON.stringify(call.input ?? {}), budget.toolArgs)} -> ${resultLine(results.get(call.toolCallId), budget, options.endsAtNewest)}`);
         }
         blocks.push(lines.join("\n"));
         return;
@@ -112,11 +109,11 @@ export function renderMessages(
         return;
       case "bashExecution": {
         const outcome = message.cancelled ? "cancelled" : `exit ${message.exitCode ?? "?"}`;
-        blocks.push(`[shell] $ ${clip(message.command, budget.toolArgs)} -> ${outcome}: ${summarize(message.output, budget.toolResult)}`);
+        blocks.push(`[shell] $ ${shortenText(message.command, budget.toolArgs)} -> ${outcome}: ${summarize(message.output, budget.toolResult)}`);
         return;
       }
       case "custom": {
-        const text = clip(contentText(message.content).trim(), budget.assistantText);
+        const text = shortenText(contentText(message.content).trim(), budget.assistantText);
         blocks.push(author === "summary" ? `[summary] ${text}` : `[extension ${message.customType}] ${text}`);
         return;
       }
@@ -130,7 +127,7 @@ export function renderMessages(
     dropped += 1;
   }
   const kept = blocks.slice(dropped);
-  if (kept.length === 1 && size > budget.total) kept[0] = clip(kept[0], budget.total);
+  if (kept.length === 1 && size > budget.total) kept[0] = shortenText(kept[0], budget.total);
   return dropped > 0 ? [`(${plural(dropped, "earlier message")} not shown here; pi_read shows them.)`, ...kept] : kept;
 }
 
