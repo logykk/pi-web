@@ -48,6 +48,8 @@ export const ruLocale: LocalePlugin = {
     "settings.themeContrastLight": "Высокий контраст (светлая)",
     "settings.themeContrastDark": "Высокий контраст (тёмная)",
     "settings.themeZenburn": "Zenburn",
+    "settings.themeZenithLight": "Zenith (светлая)",
+    "settings.themeZenithDark": "Zenith (тёмная)",
     "settings.themeSystem": "Системная",
     "settings.thinkingExpandedDefault": "Раскрывать блоки рассуждения по умолчанию",
     "settings.chat": "Чат",
