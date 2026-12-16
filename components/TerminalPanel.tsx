@@ -5,14 +5,14 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { terminalFontSize, useChatAppearance } from "@/hooks/useChatAppearance";
 import { useI18n } from "@/hooks/useI18n";
-import { setTerminalTheme, useTerminalTheme } from "@/hooks/useTerminalTheme";
+import { useTheme } from "@/hooks/useTheme"; // Fork: terminal follows the app theme
 import { subscribeFontPreferences } from "@/hooks/useFontPreferences";
 import { readFontWeight } from "@/lib/font-preferences";
 import { createTerminalWriter, terminalRequest } from "@/lib/terminal-client";
 import { pageId, trackEventSource } from "@/lib/page-debug";
 import { applyTerminalModifiers, terminalExtraKeySequence, type TerminalExtraKey } from "@/lib/terminal-extra-keys";
 import type { TerminalEvent } from "@/lib/terminal-manager";
-import { TERMINAL_XTERM_THEMES } from "@/lib/terminal-theme";
+import { readTerminalAppXtermTheme } from "@/lib/terminal-app-theme"; // Fork: terminal follows the app theme
 import { attachTouchPaste, canReadClipboard, keepPasteOutOfTextarea } from "@/lib/terminal-touch-paste";
 import { TerminalExtraKeys, useTerminalExtraKeysVisible, useTerminalModifiers } from "./TerminalExtraKeys";
 import type { TerminalTab } from "./terminal-tab-state";
@@ -47,9 +47,7 @@ export function TerminalPanel({ tab, active, onNew, onRestart, onClosed, onClose
   const [reconnectKey, setReconnectKey] = useState(0);
   const { modifiers, consumeModifiers, toggleModifier } = useTerminalModifiers();
   const showExtraKeys = useTerminalExtraKeysVisible();
-  const theme = useTerminalTheme();
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
+  const { theme } = useTheme(); // Fork: terminal follows the app theme
   const fontSize = terminalFontSize(useChatAppearance().fontSize);
   const fontSizeRef = useRef(fontSize);
   fontSizeRef.current = fontSize;
@@ -106,7 +104,7 @@ export function TerminalPanel({ tab, active, onNew, onRestart, onClosed, onClose
       scrollback: 8000,
       screenReaderMode: true,
       disableStdin: true,
-      theme: TERMINAL_XTERM_THEMES[themeRef.current],
+      theme: readTerminalAppXtermTheme(), // Fork: terminal follows the app theme
     });
     terminalRef.current = terminal;
     const fit = new FitAddon();
@@ -256,7 +254,8 @@ export function TerminalPanel({ tab, active, onNew, onRestart, onClosed, onClose
   }, [id, cwd, restored, reconnectKey, consumeModifiers]);
 
   useEffect(() => {
-    if (terminalRef.current) terminalRef.current.options.theme = TERMINAL_XTERM_THEMES[theme];
+    // Fork: useTheme sets data-theme (and so the CSS variables) before notifying.
+    if (terminalRef.current) terminalRef.current.options.theme = readTerminalAppXtermTheme();
   }, [theme]);
 
   useEffect(() => {
@@ -289,9 +288,7 @@ export function TerminalPanel({ tab, active, onNew, onRestart, onClosed, onClose
     return () => { cancelled = true; };
   }, [id, tab.closing]);
 
-  const nextTheme = theme === "dark" ? "light" : "dark";
-  const themeLabel = nextTheme === "light" ? "terminal.lightTheme" : "terminal.darkTheme";
-
+  // Fork: the terminal theme button is gone; the terminal follows the app theme.
   return (
     <section className="terminal-panel" data-terminal-theme={theme} aria-label={t("terminal.title")}>
       <header className="terminal-panel-header">
@@ -307,17 +304,6 @@ export function TerminalPanel({ tab, active, onNew, onRestart, onClosed, onClose
               </svg>
             </button>
           )}
-          <button type="button" onClick={() => setTerminalTheme(nextTheme)} title={t(themeLabel)} aria-label={t(themeLabel)}>
-            {nextTheme === "light" ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-              </svg>
-            ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            )}
-          </button>
           <button type="button" onClick={onNew} title={t("terminal.new")} aria-label={t("terminal.new")}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />

@@ -3410,3 +3410,46 @@ span.token.table {
     display: none !important;
   }
 }
+
+/* Fork: the terminal follows the app theme (lib/terminal-app-theme.ts); its
+   own light/dark choice above is unused. Higher specificity still overrides
+   `.terminal-panel[data-terminal-theme="light"]`. */
+.terminal-panel,
+.terminal-panel[data-terminal-theme="light"] {
+  --terminal-bg: var(--bg);
+  --terminal-header-bg: var(--bg-panel);
+  --terminal-border: var(--border);
+  --terminal-button-border: var(--border);
+  --terminal-hover-bg: var(--bg-hover);
+  --terminal-muted: var(--text-muted);
+  --terminal-strong: var(--text);
+  --terminal-key: var(--text);
+  --terminal-accent: var(--accent);
+  --terminal-error-border: color-mix(in srgb, var(--danger) 45%, var(--border));
+  --terminal-error-bg: color-mix(in srgb, var(--danger) 10%, var(--bg));
+  --terminal-error-text: var(--danger);
+  color-scheme: inherit;
+}
+
+/* Fork: status dots follow the app's status colors. */
+.terminal-status-dot {
+  background: var(--warning);
+}
+.terminal-status-dot.is-ready {
+  background: var(--success);
+}
+.terminal-status-dot.is-exited,
+.terminal-status-dot.is-error {
+  background: var(--danger);
+}
+
+/* Fork: the terminal's scrollbar is the app's, now that the surfaces match. */
+.terminal-xterm .xterm-viewport::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--text-dim) 45%, transparent);
+}
+.terminal-xterm .xterm-viewport::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-dim) 72%, transparent);
+}
+.terminal-xterm .xterm-viewport::-webkit-scrollbar-thumb:active {
+  background-color: var(--text-dim);
+}

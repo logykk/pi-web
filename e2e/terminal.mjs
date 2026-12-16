@@ -156,13 +156,43 @@ try {
       await run("printf '\\nSESSION:%s:%s\\n' \"$PR695_TOKEN\" \"$$\"");
       await waitOutput(`SESSION:alive:${pid}`);
 
-      // The terminal's own theme swaps xterm's palette in place and survives a reload.
+      // Fork: the terminal follows the app theme; its xterm palette swaps in place
+      // when the app theme changes, and the panel's chrome reads the same variables.
       const terminalBackground = () => page.locator(".terminal-panel:visible .xterm-viewport").evaluate((el) => getComputedStyle(el).backgroundColor);
-      const appTheme = await page.evaluate(() => document.documentElement.dataset.theme);
-      await page.getByRole("button", { name: "Switch terminal to light theme", exact: true }).click();
-      await page.locator('.terminal-panel:visible[data-terminal-theme="light"]').waitFor();
-      assert.equal(await terminalBackground(), "rgb(251, 251, 252)");
-      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), appTheme);
+      const appBackground = () => page.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.background = "var(--bg)";
+        document.documentElement.appendChild(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      });
+      const expectAnsiRed = (color) => page.waitForFunction((color) => {
+        const panel = [...document.querySelectorAll(".terminal-panel")].find((element) => element.getBoundingClientRect().width > 0);
+        const span = [...(panel?.querySelectorAll(".xterm-rows span") ?? [])].find((element) => element.textContent?.includes("REDMARK"));
+        return Boolean(span) && getComputedStyle(span).color === color;
+      }, color);
+      const pickAppTheme = async (label) => {
+        await hidePanel();
+        await showSidebar();
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("navigation", { name: "Settings", exact: true }).getByRole("button", { name: "General", exact: true }).click();
+        await page.getByRole("radio", { name: label, exact: true }).locator("..").click();
+        await page.keyboard.press("Escape");
+        if (viewport.width <= 640) {
+          await page.locator(".sidebar-overlay-backdrop").click({ position: { x: viewport.width - 5, y: 100 } });
+        }
+        await showPanel();
+        await ready();
+      };
+      assert.equal(await terminalBackground(), await appBackground());
+      await run("printf '\\033[31mREDMARK\\033[0m\\n'");
+      await expectAnsiRed("rgb(207, 34, 46)");
+      await pickAppTheme("Pine");
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "pine");
+      assert.equal(await terminalBackground(), "rgb(25, 32, 31)");
+      assert.equal(await terminalBackground(), await appBackground());
+      await expectAnsiRed("rgb(248, 113, 113)");
       await run("printf '\\nTHEME:%s:%s\\n' \"$PR695_TOKEN\" \"$$\"");
       await waitOutput(`THEME:alive:${pid}`);
 
@@ -173,11 +203,12 @@ try {
       await page.reload();
       await ready();
       await expectFontWeight(600);
-      await page.locator('.terminal-panel:visible[data-terminal-theme="light"]').waitFor();
-      assert.equal(await terminalBackground(), "rgb(251, 251, 252)");
-      await page.getByRole("button", { name: "Switch terminal to dark theme", exact: true }).click();
-      assert.equal(await terminalBackground(), "rgb(17, 19, 24)");
-      assert.equal(await page.evaluate(() => localStorage.getItem("pi-web:terminal-theme")), "dark");
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "pine");
+      assert.equal(await terminalBackground(), "rgb(25, 32, 31)");
+      await pickAppTheme("Light");
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+      assert.equal(await terminalBackground(), "rgb(255, 255, 255)");
+      await expectAnsiRed("rgb(207, 34, 46)");
       await run("printf '\\nREFRESH:%s:%s\\n' \"$PR695_TOKEN\" \"$$\"");
       // The history drawn after the reload holds the question asked above. Its answer typed at
       // the prompt would have joined this command, which then never prints its line.
